@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VERDEAI ALPHA 0.2</title>
+<style>
+:root{--green:#245238;--green2:#2f6b3f;--soft:#f3f7ef;--card:#fff;--line:#d9e4d4}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--soft);color:#1f2b22}
+header{background:var(--green);color:white;text-align:center;padding:30px 18px;border-radius:0 0 28px 28px}
+main{max-width:1150px;margin:auto;padding:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin:16px 0;box-shadow:0 5px 16px rgba(0,0,0,.06)}
+input,button,select{width:100%;padding:14px;margin-top:10px;border-radius:12px;border:1px solid var(--line);font-size:16px}
+button{border:0;background:var(--green2);color:white;font-weight:bold;cursor:pointer}
+button.secondary{background:#6b7f68}
+.preview{width:100%;max-height:430px;object-fit:contain;border-radius:16px;border:1px solid var(--line);display:none;background:#fafafa;margin-top:14px}
+.hidden{display:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.future{border-left:6px solid var(--green2);background:#f8fbf6;padding:16px;border-radius:14px;cursor:pointer}
+.future h3{margin:0 0 8px;color:var(--green)}
+.badge{display:inline-block;background:#e4f0df;color:var(--green);padding:5px 9px;border-radius:999px;font-size:13px;margin:4px 4px 4px 0}
+.small{font-size:14px;color:#657167}
+.scan{background:#eef7eb;border-left:5px solid var(--green2);padding:14px;border-radius:12px}
+.barwrap{background:#edf3e9;border-radius:999px;height:14px;overflow:hidden;margin:7px 0 13px}
+.bar{height:100%;background:var(--green2);width:0%}
+.reason{border-left:4px solid #8aae7e;background:#fbfff8;border-radius:12px;padding:12px;margin:10px 0}
+.fieldnote{background:#fbfff8;border:1px solid #cfe0c8;border-radius:18px;padding:22px}
+.fieldnote h2{color:var(--green)}
+.fieldnote blockquote{border-left:4px solid var(--green2);margin-left:0;padding-left:14px;font-style:italic}
+.road{background:#fbfff8;border-left:4px solid var(--green2);padding:12px;margin:9px 0;border-radius:12px}
+</style>
+</head>
+<body>
+<header>
+<h1>🌿 VERDEAI ALPHA 0.2</h1>
+<p>Dynamic image scan → signals → futures → field note → roadmap</p>
+</header>
+
+<main>
+<div class="card">
+<h2>1. Upload a Place Photo</h2>
+<input id="photoInput" type="file" accept="image/*">
+<img id="preview" class="preview" alt="Uploaded preview">
+<canvas id="canvas" class="hidden"></canvas>
+<p class="small">This version uses simple local image analysis. It changes signal scores, ranking, Field Notes, and roadmap language based on the image scan and selected space type.</p>
+</div>
+
+<div class="card">
+<h2>2. Run VerdeAI</h2>
+<button onclick="runAlpha()">Run VerdeAI Alpha 0.2</button>
+<div id="scanBox" class="scan hidden"></div>
+<label class="small"><strong>Correct detected space type if needed:</strong></label>
+<select id="typeSelect" onchange="generateAll()">
+<option value="Garden">Garden / Yard</option>
+<option value="Home">Home / Residential</option>
+<option value="Courtyard">Courtyard / Pathway</option>
+<option value="Workshop">Workshop / Shed</option>
+<option value="Business">Business / Storefront</option>
+<option value="Park">Park / Public Space</option>
+</select>
+</div>
+
+<div id="results" class="hidden">
+<div class="card">
+<h2>3. VerdeAI Signal Scores</h2>
+<div id="scores"></div>
+</div>
+
+<div class="card">
+<h2>4. Reasoning</h2>
+<div id="reasoning"></div>
+</div>
+
+<div class="card">
+<h2>5. Ranked Futures</h2>
+<div class="grid" id="futureGrid"></div>
+</div>
+
+<div class="card">
+<h2>6. Selected Future</h2>
+<div id="conceptText"></div>
+<button onclick="makeFieldNote()">Create Shareable Field Note</button>
+<button class="secondary" onclick="makeRoadmap()">Create Transformation Roadmap</button>
+</div>
+
+<div class="card hidden" id="fieldCard">
+<h2>7. Shareable Field Note</h2>
+<div id="fieldNote" class="fieldnote"></div>
+<button class="secondary" onclick="copyText('fieldNote','copyMsg1')">Copy Field Note</button>
+<p id="copyMsg1" class="small"></p>
+</div>
+
+<div class="card hidden" id="roadCard">
+<h2>8. Transformation Roadmap</h2>
+<div id="roadmap"></div>
+<button class="secondary" onclick="copyText('roadmap','copyMsg2')">Copy Roadmap</button>
+<p id="copyMsg2" class="small"></p>
+</div>
+</div>
+</main>
+
+<script>
+let metrics={green:0,bright:0,dark:0,neutral:0,edge:0};
+let selectedType="Garden", selectedIndex=0, currentFutures=[];
+
+const library={
+Garden:[
+{title:"🌲 Woodland Retreat",signals:["Refuge","Discovery","Growth"],base:63,see:"A garden or yard needing direction.",verde:"A natural retreat waiting to be shaped.",why:"The strongest opportunity may be to work with layers, shade, movement, and atmosphere rather than simply adding more plants.",action:"Create one path, pause point, or destination.",insight:"Some gardens are destinations. Others are journeys.",cost:"$$",difficulty:"Medium",time:"2–4 years",steps:["Define one route or destination.","Plant structural layers and mulch.","Add seating, lighting, or a quiet focal point.","Let canopy, shade, and texture mature."]},
+{title:"🦋 Wildlife Haven",signals:["Growth","Refuge"],base:61,see:"A space that could support more life.",verde:"Habitat waiting to happen.",why:"A garden becomes more alive when water, shelter, native plants, and seasonal food sources work together.",action:"Add one water source and three habitat plants.",insight:"The most alive gardens are rarely the neatest gardens.",cost:"$",difficulty:"Easy-Medium",time:"1–3 years",steps:["Choose one habitat zone.","Add native flowers or shelter plants.","Add water or habitat logs.","Observe which wildlife begins returning."]},
+{title:"🔥 Entertaining Hub",signals:["Connection","Belonging"],base:54,see:"An outdoor area needing purpose.",verde:"A gathering space waiting for a destination.",why:"The space becomes more useful when people know where to sit, eat, talk, and spend time.",action:"Anchor one seating area.",insight:"A yard becomes a gathering place when furniture becomes a destination.",cost:"$$$",difficulty:"Medium",time:"3–12 months",steps:["Choose the gathering spot.","Add seating or a table.","Add shade, lighting, or a focal feature.","Refine comfort through repeated use."]},
+{title:"🌾 Low-Maintenance Landscape",signals:["Belonging","Growth"],base:58,see:"A garden needing simple improvement.",verde:"A landscape asking for restraint.",why:"Some spaces become stronger when fewer elements are repeated confidently instead of filled with variety.",action:"Choose three repeating elements.",insight:"The easiest garden to maintain is often the one that resisted becoming complicated.",cost:"$$",difficulty:"Easy",time:"1–6 months",steps:["Remove unnecessary complexity.","Choose hardy repeated plants.","Mulch and simplify edges.","Maintain rhythm rather than adding more."]}
+],
+Home:[
+{title:"🏡 Belonging Garden",signals:["Belonging","Connection"],base:70,see:"A home with surrounding outdoor space.",verde:"A home becoming more settled, welcoming, and lived-in.",why:"The strongest landscapes often strengthen identity and care rather than simply adding decoration.",action:"Improve the entry or one everyday outdoor moment.",insight:"The strongest homes are built twice: once with materials and again with attention.",cost:"$$",difficulty:"Easy-Medium",time:"1–12 months",steps:["Choose the most-used outdoor moment.","Make that area clearer or more welcoming.","Add planting, shade, or seating.","Repeat care until it feels established."]},
+{title:"💰 Street Appeal Upgrade",signals:["Opportunity","Belonging"],base:62,see:"A front-facing property.",verde:"A first impression that can become clearer.",why:"Small changes to edges, focal points, and entry paths can shift the entire feeling of a home.",action:"Create one clear focal point from the street.",insight:"Curb appeal begins when the eye knows where to land.",cost:"$$",difficulty:"Medium",time:"1–6 months",steps:["Stand at the street and choose the visual destination.","Simplify distracting edges.","Add one focal tree, pot, or planting mass.","Repeat elements for confidence."]}
+],
+Courtyard:[
+{title:"🚶 Garden Journey",signals:["Discovery","Perspective"],base:72,see:"A narrow or enclosed outdoor space.",verde:"A journey waiting to be strengthened.",why:"Some small spaces become more interesting when treated as movement, not display.",action:"Create one destination at the end.",insight:"Some gardens are destinations. Others are journeys.",cost:"$$",difficulty:"Medium",time:"1–12 months",steps:["Decide how the walk should feel.","Strengthen the path rhythm.","Add layered planting along the route.","Create a small destination or pause point."]},
+{title:"🌿 Quiet Refuge",signals:["Refuge","Belonging"],base:66,see:"An enclosed courtyard or passage.",verde:"A sheltered outdoor room.",why:"Enclosure becomes valuable when it helps people slow down.",action:"Add one seat, pot, or focal point that makes stopping feel natural.",insight:"A small space can feel large when it has a purpose.",cost:"$-$$",difficulty:"Easy",time:"1–6 months",steps:["Pick one calm activity for the space.","Add one object that supports stopping.","Soften hard edges with planting.","Keep the space simple enough to feel peaceful."]}
+],
+Workshop:[
+{title:"🔧 Maker Space",signals:["Capability","Opportunity"],base:76,see:"Tools, clutter, storage, or work surfaces.",verde:"Capability waiting for room to express itself.",why:"Workshops rarely need more things first. They need one clear place where making is easier than storing.",action:"Clear one active workbench.",insight:"Capability grows when it is easy to reach.",cost:"$",difficulty:"Easy",time:"1 week–3 months",steps:["Choose one active bench or zone.","Remove anything unrelated to current work.","Place most-used tools within reach.","Start one visible project."]},
+{title:"🎨 Creative Studio",signals:["Capability","Perspective"],base:58,see:"A utility space.",verde:"A place where ideas could become physical.",why:"The difference between storage and creativity is often visibility, access, and permission to experiment.",action:"Create one experiment zone.",insight:"Creation needs room before it needs tools.",cost:"$-$$",difficulty:"Easy",time:"1 week–6 months",steps:["Clear one flexible surface.","Set out materials that invite use.","Create a small inspiration wall.","Keep experiments visible."]}
+],
+Business:[
+{title:"💰 Opportunity Upgrade",signals:["Opportunity","Connection"],base:78,see:"A business or commercial space.",verde:"Value waiting for activation.",why:"A business space becomes powerful when visibility, purpose, and activity line up.",action:"Clarify the first use or strongest offer.",insight:"Empty spaces rarely need renovation first. They need purpose.",cost:"$$",difficulty:"Medium",time:"1–6 months",steps:["Clarify who the space serves.","Make the offer visible from outside.","Improve the entry threshold.","Create one reason for people to return."]},
+{title:"🔥 Community Hub",signals:["Connection","Belonging"],base:62,see:"A place where people come and go.",verde:"A business that could become part of local life.",why:"People return to places that make them feel recognized, not just served.",action:"Create one reason to linger.",insight:"The strongest local businesses sell belonging as much as products.",cost:"$-$$",difficulty:"Medium",time:"1–12 months",steps:["Identify the regular customer moment.","Create a small linger zone.","Host or repeat one simple ritual.","Make recognition part of the experience."]}
+],
+Park:[
+{title:"🌿 Refuge",signals:["Refuge","Perspective","Growth"],base:82,see:"Open public green space.",verde:"A shared place where people can breathe.",why:"The value of public space is often not what it produces, but what it allows people to recover.",action:"Protect shade, openness, and places to pause.",insight:"A good park creates room for things that have not happened yet.",cost:"$$",difficulty:"Medium",time:"1–3 years",steps:["Protect the most restorative qualities.","Improve access without overfilling.","Add pause points where people already stop.","Maintain openness and shade."]},
+{title:"🚶 Discovery Trail",signals:["Discovery","Perspective"],base:68,see:"A path or green area.",verde:"A route that could reward curiosity.",why:"Paths become more valuable when they offer reasons to slow down and notice.",action:"Add one pause point.",insight:"The shortest route is not always the most valuable journey.",cost:"$-$$",difficulty:"Easy-Medium",time:"1–12 months",steps:["Walk the route slowly.","Mark natural stopping points.","Add one sign, seat, planting moment, or view frame.","Let use patterns guide the next upgrade."]}
+]
+};
+
+const input=document.getElementById("photoInput"), preview=document.getElementById("preview");
+input.addEventListener("change",()=>{const file=input.files[0]; if(!file)return; const r=new FileReader(); r.onload=e=>{preview.src=e.target.result; preview.style.display="block"}; r.readAsDataURL(file)});
+
+function runAlpha(){
+ if(!preview.src){alert("Upload a photo first.");return}
+ const img=new Image();
+ img.onload=()=>{
+  const canvas=document.getElementById("canvas"),ctx=canvas.getContext("2d");
+  const w=180,h=130;canvas.width=w;canvas.height=h;ctx.drawImage(img,0,0,w,h);
+  const d=ctx.getImageData(0,0,w,h).data;
+  let green=0,bright=0,dark=0,neutral=0,total=w*h;
+  for(let i=0;i<d.length;i+=4){
+   const r=d[i],g=d[i+1],b=d[i+2],avg=(r+g+b)/3;
+   if(g>r*1.12&&g>b*1.08)green++;
+   if(avg>175)bright++;
+   if(avg<75)dark++;
+   if(Math.abs(r-g)<18&&Math.abs(g-b)<18)neutral++;
+  }
+  metrics={green:green/total,bright:bright/total,dark:dark/total,neutral:neutral/total};
+  detectType();
+  generateAll();
+ };
+ img.src=preview.src;
+}
+
+function detectType(){
+ let type="Garden", reason="Outdoor/natural signals suggest a garden or yard.";
+ if(metrics.green>.45){type="Park";reason="High green coverage suggests park-like or nature-focused space."}
+ else if(metrics.green>.20){type="Garden";reason="Green coverage suggests living landscape potential."}
+ else if(metrics.neutral>.40&&metrics.bright>.42){type="Business";reason="Bright neutral built surfaces suggest commercial or hardscape use."}
+ else if(metrics.dark>.35){type="Workshop";reason="Darker enclosed values suggest utility, shed, or workshop use."}
+ else if(metrics.bright>.52){type="Home";reason="Bright open space suggests residential setting."}
+ selectedType=type;
+ document.getElementById("typeSelect").value=type;
+ document.getElementById("scanBox").classList.remove("hidden");
+ document.getElementById("scanBox").innerHTML=`<strong>Detected:</strong> ${type}<br><span class="small">${reason}</span><br><span class="small">Green ${(metrics.green*100).toFixed(0)}% · Bright ${(metrics.bright*100).toFixed(0)}% · Dark ${(metrics.dark*100).toFixed(0)}% · Neutral ${(metrics.neutral*100).toFixed(0)}%</span>`;
+}
+
+function signals(){
+ let s={Belonging:35,Capability:25,Connection:35,Discovery:35,Growth:35,Opportunity:35,Perspective:35,Refuge:35};
+ if(selectedType==="Garden"){s.Growth+=25;s.Discovery+=18;s.Refuge+=10}
+ if(selectedType==="Home"){s.Belonging+=35;s.Connection+=15;s.Opportunity+=10}
+ if(selectedType==="Courtyard"){s.Discovery+=30;s.Refuge+=16;s.Perspective+=10}
+ if(selectedType==="Workshop"){s.Capability+=55;s.Opportunity+=10}
+ if(selectedType==="Business"){s.Opportunity+=42;s.Connection+=16}
+ if(selectedType==="Park"){s.Refuge+=35;s.Discovery+=20;s.Perspective+=12}
+ s.Growth+=Math.round(metrics.green*35);
+ s.Refuge+=Math.round(metrics.green*30);
+ s.Perspective+=Math.round(metrics.bright*22);
+ s.Capability+=Math.round(metrics.dark*22);
+ s.Opportunity+=Math.round(metrics.neutral*18);
+ Object.keys(s).forEach(k=>s[k]=Math.min(99,s[k]));
+ return s;
+}
+
+function generateAll(){
+ selectedType=document.getElementById("typeSelect").value;
+ const sig=signals();
+ renderScores(sig);
+ renderReasoning(sig);
+ rankFutures(sig);
+ document.getElementById("results").classList.remove("hidden");
+ document.getElementById("fieldCard").classList.add("hidden");
+ document.getElementById("roadCard").classList.add("hidden");
+ showConcept(0);
+}
+
+function rankFutures(sig){
+ currentFutures=library[selectedType].map(f=>{
+  let score=f.base;
+  f.signals.forEach(x=>score+=Math.round((sig[x]||0)/12));
+  if(f.signals.includes("Growth"))score+=Math.round(metrics.green*8);
+  if(f.signals.includes("Perspective"))score+=Math.round(metrics.bright*6);
+  if(f.signals.includes("Capability"))score+=Math.round(metrics.dark*7);
+  if(f.signals.includes("Opportunity"))score+=Math.round(metrics.neutral*6);
+  return {...f,score:Math.min(98,score)};
+ }).sort((a,b)=>b.score-a.score);
+ const grid=document.getElementById("futureGrid");grid.innerHTML="";
+ currentFutures.forEach((f,i)=>{
+  const div=document.createElement("div");div.className="future";div.onclick=()=>showConcept(i);
+  div.innerHTML=`<h3>${f.title}</h3><p><strong>Fit:</strong> ${f.score}%</p><p>${f.verde}</p><span class="badge">${f.signals.join(" + ")}</span>`;
+  grid.appendChild(div);
+ });
+}
+
+function renderScores(sig){
+ const box=document.getElementById("scores");
+ box.innerHTML=Object.entries(sig).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<strong>${k}</strong> <span class="small">${v}/100</span><div class="barwrap"><div class="bar" style="width:${v}%"></div></div>`).join("");
+}
+
+function renderReasoning(sig){
+ const top=Object.entries(sig).sort((a,b)=>b[1]-a[1]).slice(0,3);
+ let reasons=[];
+ if(metrics.green>.20)reasons.push("Visible green coverage increases Growth, Refuge, and Discovery signals.");
+ if(metrics.bright>.45)reasons.push("Brightness and open space increase Perspective and residential potential.");
+ if(metrics.dark>.30)reasons.push("Darker enclosed values increase Capability or utility-space signals.");
+ if(metrics.neutral>.35)reasons.push("Neutral built surfaces increase Opportunity and built-environment signals.");
+ if(reasons.length===0)reasons.push("The image has mixed signals, so VerdeAI keeps confidence moderate.");
+ document.getElementById("reasoning").innerHTML=`<div class="reason"><strong>Top Signals:</strong> ${top.map(x=>x[0]+" "+x[1]).join(" · ")}</div>${reasons.map(r=>`<div class="reason">${r}</div>`).join("")}`;
+}
+
+function showConcept(i){
+ selectedIndex=i;
+ const f=currentFutures[i];
+ document.getElementById("conceptText").innerHTML=`<h3>${f.title}</h3><p><strong>Vision:</strong> ${f.verde}</p><p><strong>Why it matters:</strong> ${f.why}</p><p><strong>Cost:</strong> ${f.cost} &nbsp; <strong>Difficulty:</strong> ${f.difficulty} &nbsp; <strong>Time:</strong> ${f.time}</p><p><strong>Key Features:</strong></p><ul>${f.features.map(x=>`<li>${x}</li>`).join("")}</ul><p><strong>Signature Insight:</strong> <em>${f.insight}</em></p>`;
+}
+
+function makeFieldNote(){
+ const f=currentFutures[selectedIndex];
+ document.getElementById("fieldNote").innerHTML=`<h2>🌿 VERDEAI FIELD NOTE</h2><h3>${f.title}</h3><p><strong>👀 What Most People See</strong></p><p>${f.see}</p><p><strong>🌿 What VerdeAI Sees</strong></p><p>${f.verde}</p><p><strong>💡 Why It Matters</strong></p><p>${f.why}</p><p><strong>➡️ One Small Action</strong></p><p>${f.action}</p><p><strong>✨ Signature Insight</strong></p><blockquote>${f.insight}</blockquote>`;
+ document.getElementById("fieldCard").classList.remove("hidden");
+}
+
+function makeRoadmap(){
+ const f=currentFutures[selectedIndex];
+ const labels=["Week 1","Month 1","Month 6","Year 2"];
+ document.getElementById("roadmap").innerHTML=`<h3>${f.title}</h3><p><strong>Goal:</strong> ${f.verde}</p>${f.steps.map((x,i)=>`<div class="road"><strong>${labels[i]}</strong><br>${x}</div>`).join("")}`;
+ document.getElementById("roadCard").classList.remove("hidden");
+}
+
+function copyText(id,msg){
+ const text=document.getElementById(id).innerText;
+ navigator.clipboard.writeText(text).then(()=>document.getElementById(msg).innerText="Copied.").catch(()=>document.getElementById(msg).innerText="Copy failed.");
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VerdeAI Prototype 5</title>
+<style>
+:root{--green:#245238;--soft:#f3f7ef;--card:#fff;--line:#d9e4d4}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--soft);color:#1f2b22}
+header{background:var(--green);color:white;text-align:center;padding:28px 18px;border-radius:0 0 28px 28px}
+main{max-width:1050px;margin:auto;padding:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin:16px 0;box-shadow:0 5px 16px rgba(0,0,0,.06)}
+input,select,button{width:100%;padding:14px;margin-top:10px;border-radius:12px;border:1px solid var(--line);font-size:16px}
+button{border:0;background:#2f6b3f;color:white;font-weight:bold;cursor:pointer}
+button.secondary{background:#6b7f68}
+.preview{width:100%;max-height:420px;object-fit:contain;border-radius:16px;border:1px solid var(--line);display:none;background:#fafafa;margin-top:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.future{border-left:6px solid #2f6b3f;background:#f8fbf6;padding:16px;border-radius:14px;cursor:pointer}
+.future h3{margin:0 0 8px;color:#245238}
+.badge{display:inline-block;background:#e4f0df;color:#245238;padding:5px 9px;border-radius:999px;font-size:13px;margin:4px 4px 4px 0}
+.hidden{display:none}.small{font-size:14px;color:#657167}.scan{background:#eef7eb;border-left:5px solid #2f6b3f;padding:14px;border-radius:12px}
+.fieldnote{background:#fbfff8;border:1px solid #cfe0c8;border-radius:18px;padding:22px;white-space:normal}
+.fieldnote h2{color:#245238}.fieldnote blockquote{border-left:4px solid #2f6b3f;margin-left:0;padding-left:14px;font-style:italic}
+</style>
+</head>
+<body>
+<header>
+<h1>🌿 VerdeAI Prototype 5</h1>
+<p>Auto Scan + Possibilities + Shareable Field Note</p>
+</header>
+
+<main>
+<div class="card">
+<h2>1. Upload a Place Photo</h2>
+<input id="photoInput" type="file" accept="image/*">
+<img id="preview" class="preview" alt="Uploaded preview">
+<canvas id="canvas" class="hidden"></canvas>
+<p class="small">Prototype 5 creates a shareable VerdeAI Field Note after scanning the image.</p>
+</div>
+
+<div class="card">
+<h2>2. Scan & Generate</h2>
+<button onclick="scanPhoto()">Scan Photo & Generate Possibilities</button>
+<div id="scanBox" class="scan hidden"></div>
+
+<label class="small" for="typeSelect"><strong>Adjust space type if needed:</strong></label>
+<select id="typeSelect" onchange="generatePossibilities()">
+<option value="Garden">Garden</option>
+<option value="Home">Home</option>
+<option value="Workshop">Workshop</option>
+<option value="Park">Park</option>
+<option value="Business">Business</option>
+<option value="Courtyard">Courtyard / Pathway</option>
+</select>
+</div>
+
+<div id="results" class="hidden">
+<div class="card">
+<h2>3. Possible Futures</h2>
+<div class="grid" id="futureGrid"></div>
+</div>
+
+<div class="card">
+<h2>4. Selected Concept</h2>
+<div id="conceptText"><p class="small">Tap a possibility card to explore it.</p></div>
+<button onclick="makeFieldNote()">Create Shareable Field Note</button>
+</div>
+
+<div class="card hidden" id="fieldCard">
+<h2>5. Shareable Field Note</h2>
+<div id="fieldNote" class="fieldnote"></div>
+<button class="secondary" onclick="copyFieldNote()">Copy Field Note Text</button>
+<p id="copyMsg" class="small"></p>
+</div>
+</div>
+</main>
+
+<script>
+let selectedType="Garden", selectedIndex=0;
+
+const futures = {
+Garden:[
+ {title:"🌲 Woodland Retreat",score:88,signal:"Refuge + Discovery",see:"A yard or garden needing direction.",verde:"A natural retreat waiting to be shaped.",why:"The strongest opportunity is to work with shade, layers, and movement rather than simply adding plants.",action:"Create one small path or destination.",insight:"Some gardens are destinations. Others are journeys.",features:["shade planting","curved path","quiet seating","layered foliage"]},
+ {title:"🦋 Wildlife Haven",score:82,signal:"Refuge + Growth",see:"A garden needing more life.",verde:"Habitat waiting to happen.",why:"A garden can support birds, bees, butterflies, and seasonal movement when plant choices work together.",action:"Add one water source and three habitat plants.",insight:"The most alive gardens are rarely the neatest gardens.",features:["native flowers","water source","habitat logs","layered planting"]},
+ {title:"🔥 Entertaining Hub",score:74,signal:"Connection",see:"An outdoor area needing improvement.",verde:"A gathering space waiting for a destination.",why:"The most valuable change may be creating a place where people naturally sit, eat, and talk.",action:"Anchor one seating area.",insight:"A yard becomes a gathering place when furniture becomes a destination.",features:["seating","lighting","dining area","focal point"]}
+],
+Home:[
+ {title:"🏡 Belonging Garden",score:89,signal:"Belonging",see:"A house with surrounding outdoor space.",verde:"A home becoming more settled and welcoming.",why:"The strongest landscapes often strengthen identity and care rather than simply adding decoration.",action:"Improve the entry or one everyday outdoor moment.",insight:"The strongest homes are built twice: once with materials and again with attention.",features:["entry planting","soft boundaries","seasonal colour","welcoming path"]},
+ {title:"💰 Street Appeal Upgrade",score:78,signal:"Opportunity",see:"A front-facing property.",verde:"A first impression that can become clearer.",why:"Small changes to edges, focal points, and entry paths can shift the entire feeling of a home.",action:"Create one clear focal point from the street.",insight:"Curb appeal begins when the eye knows where to land.",features:["focal tree","clean edges","repetition","clear entry"]}
+],
+Workshop:[
+ {title:"🔧 Maker Space",score:92,signal:"Capability",see:"Tools, clutter, storage, or work surfaces.",verde:"Capability waiting for room to express itself.",why:"Workshops rarely need more things first. They need one clear place where making is easier than storing.",action:"Clear one active workbench.",insight:"Capability grows when it is easy to reach.",features:["active bench","tool visibility","project zone","clear floor"]},
+ {title:"🎨 Creative Studio",score:72,signal:"Creativity",see:"A utility space.",verde:"A place where ideas could become physical.",why:"The difference between storage and creativity is often visibility, access, and permission to experiment.",action:"Create one experiment zone.",insight:"Creation needs room before it needs tools.",features:["open wall","materials zone","inspiration board","good lighting"]}
+],
+Park:[
+ {title:"🌿 Refuge",score:91,signal:"Refuge",see:"Open public space.",verde:"A shared place where people can breathe.",why:"The value of public space is often not what it produces, but what it allows people to recover.",action:"Protect shade, openness, and places to pause.",insight:"A good park creates room for things that have not happened yet.",features:["shade","benches","open lawn","quiet edges"]},
+ {title:"🚶 Discovery Trail",score:86,signal:"Discovery",see:"A path or green area.",verde:"A route that could reward curiosity.",why:"Paths become more valuable when they offer reasons to slow down and notice.",action:"Add one pause point.",insight:"The shortest route is not always the most valuable journey.",features:["path","pause points","signage","plant layers"]}
+],
+Business:[
+ {title:"💰 Opportunity Upgrade",score:90,signal:"Opportunity",see:"A business or commercial space.",verde:"Value waiting for activation.",why:"A business space becomes powerful when visibility, purpose, and activity line up.",action:"Clarify the first use or strongest offer.",insight:"Empty spaces rarely need renovation first. They need purpose.",features:["clear offer","strong entry","street presence","active use"]},
+ {title:"🔥 Community Hub",score:78,signal:"Connection",see:"A place where people come and go.",verde:"A business that could become part of local life.",why:"People return to places that make them feel recognized, not just served.",action:"Create one reason to linger.",insight:"The strongest local businesses sell belonging as much as products.",features:["linger zone","friendly entry","regular events","recognition"]}
+],
+Courtyard:[
+ {title:"🚶 Garden Journey",score:90,signal:"Discovery + Movement",see:"A narrow or enclosed outdoor space.",verde:"A journey waiting to be strengthened.",why:"Some small spaces become more interesting when treated as movement, not display.",action:"Create one destination at the end.",insight:"Some gardens are destinations. Others are journeys.",features:["path rhythm","layered plants","destination","texture"]},
+ {title:"🌿 Quiet Refuge",score:82,signal:"Refuge",see:"An enclosed courtyard or passage.",verde:"A sheltered outdoor room.",why:"Enclosure becomes valuable when it helps people slow down.",action:"Add one seat, pot, or focal point that makes stopping feel natural.",insight:"A small space can feel large when it has a purpose.",features:["soft planting","seat","screening","low noise"]}
+]
+};
+
+const input=document.getElementById("photoInput"), preview=document.getElementById("preview");
+input.addEventListener("change",()=>{const file=input.files[0]; if(!file)return; const r=new FileReader(); r.onload=e=>{preview.src=e.target.result; preview.style.display="block"}; r.readAsDataURL(file)});
+
+function scanPhoto(){
+ if(!preview.src){alert("Upload a photo first.");return}
+ const img=new Image(); img.onload=()=>{
+  const canvas=document.getElementById("canvas"), ctx=canvas.getContext("2d");
+  const w=160,h=120; canvas.width=w; canvas.height=h; ctx.drawImage(img,0,0,w,h);
+  const d=ctx.getImageData(0,0,w,h).data;
+  let green=0, bright=0, dark=0, grey=0, total=w*h;
+  for(let i=0;i<d.length;i+=4){
+    const r=d[i],g=d[i+1],b=d[i+2], avg=(r+g+b)/3;
+    if(g>r*1.12 && g>b*1.08) green++;
+    if(avg>175) bright++;
+    if(avg<75) dark++;
+    if(Math.abs(r-g)<18 && Math.abs(g-b)<18) grey++;
+  }
+  let gp=green/total, bp=bright/total, dp=dark/total, gr=grey/total;
+  let type="Garden", reason="Natural colour and outdoor texture suggest a garden-style assessment.";
+  if(gp>.42){type="Park"; reason="Strong green coverage suggests a larger nature or park-like space."}
+  else if(gp>.20){type="Garden"; reason="Green coverage suggests a garden or yard with living landscape potential."}
+  else if(gr>.38 && bp>.42){type="Business"; reason="Bright neutral surfaces suggest a built or commercial-style space."}
+  else if(dp>.35){type="Workshop"; reason="Darker tones suggest an enclosed or utility-style space."}
+  else if(bp>.52){type="Home"; reason="High brightness and open space suggest a home or residential setting."}
+  selectedType=type;
+  document.getElementById("typeSelect").value=type;
+  document.getElementById("scanBox").classList.remove("hidden");
+  document.getElementById("scanBox").innerHTML=`<strong>Detected Space Type:</strong> ${type}<br><span class="small">${reason}</span><br><span class="small">Green ${(gp*100).toFixed(0)}% · Bright ${(bp*100).toFixed(0)}% · Neutral ${(gr*100).toFixed(0)}%</span>`;
+  generatePossibilities();
+ }; img.src=preview.src;
+}
+
+function generatePossibilities(){
+ selectedType=document.getElementById("typeSelect").value;
+ const grid=document.getElementById("futureGrid");
+ grid.innerHTML="";
+ futures[selectedType].forEach((f,i)=>{
+  const div=document.createElement("div"); div.className="future"; div.onclick=()=>showConcept(selectedType,i);
+  div.innerHTML=`<h3>${f.title}</h3><p><strong>Fit:</strong> ${f.score}%</p><p>${f.verde}</p><span class="badge">${f.signal}</span>`;
+  grid.appendChild(div);
+ });
+ document.getElementById("results").classList.remove("hidden");
+ document.getElementById("fieldCard").classList.add("hidden");
+ showConcept(selectedType,0);
+ document.getElementById("results").scrollIntoView({behavior:"smooth"});
+}
+
+function showConcept(type,index){
+ selectedType=type; selectedIndex=index;
+ const f=futures[type][index];
+ document.getElementById("conceptText").innerHTML=`<h3>${f.title}</h3><p><strong>Vision:</strong> ${f.verde}</p><p><strong>Why it matters:</strong> ${f.why}</p><p><strong>Key Features:</strong></p><ul>${f.features.map(x=>`<li>${x}</li>`).join("")}</ul><p><strong>Signature Insight:</strong> <em>${f.insight}</em></p>`;
+}
+
+function makeFieldNote(){
+ const f=futures[selectedType][selectedIndex];
+ const note=`<h2>🌿 VERDEAI FIELD NOTE</h2>
+<h3>${f.title}</h3>
+<p><strong>👀 What Most People See</strong></p>
+<p>${f.see}</p>
+<p><strong>🌿 What VerdeAI Sees</strong></p>
+<p>${f.verde}</p>
+<p><strong>💡 Why It Matters</strong></p>
+<p>${f.why}</p>
+<p><strong>➡️ One Small Action</strong></p>
+<p>${f.action}</p>
+<p><strong>✨ Signature Insight</strong></p>
+<blockquote>${f.insight}</blockquote>
+<p><strong>VerdeAI Signal:</strong> ${f.signal}</p>`;
+ document.getElementById("fieldNote").innerHTML=note;
+ document.getElementById("fieldCard").classList.remove("hidden");
+ document.getElementById("fieldCard").scrollIntoView({behavior:"smooth"});
+}
+
+function copyFieldNote(){
+ const text=document.getElementById("fieldNote").innerText;
+ navigator.clipboard.writeText(text).then(()=>{
+  document.getElementById("copyMsg").innerText="Copied. Ready to paste.";
+ }).catch(()=>{
+  document.getElementById("copyMsg").innerText="Copy failed. Select the text manually.";
+ });
+}
+</script>
+</body>
+</html>

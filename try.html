@@ -1,0 +1,19 @@
+<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Try VerdeAI</title><link rel="stylesheet" href="style.css"></head><body><nav><a class="brand" href="index.html">🌿 VerdeAI</a><a href="showcase.html">Showcase</a><a href="try.html">Try VerdeAI</a><a href="about.html">About</a><a href="feedback.html">Feedback</a></nav>
+<section class="hero"><h1>Try VerdeAI</h1><p>Upload a place photo and generate possible futures.</p></section><main>
+<div class="card"><h2>Upload Photo</h2><input id="photo" type="file" accept="image/*"><img id="preview" class="preview"><label><b>What type of space is it?</b></label><select id="type"><option>Garden / Yard</option><option>Home / Residential</option><option>Courtyard / Pathway</option><option>Workshop / Shed</option><option>Business / Storefront</option><option>Park / Public Space</option></select><button onclick="run()">Generate Futures</button></div>
+<div id="results" class="hidden">
+<div class="card"><h2>Possible Futures</h2><div id="futures" class="grid"></div></div>
+<div class="card"><h2>Field Note</h2><div id="note" class="note"></div></div>
+</div>
+</main><script>
+const data={
+"Garden / Yard":["🌲 Woodland Retreat","🦋 Wildlife Haven","🔥 Entertaining Hub","🍅 Productive Garden","🌾 Low-Maintenance Landscape"],
+"Home / Residential":["🏡 Belonging Garden","🔥 Family Gathering Space","💰 Street Appeal Upgrade"],
+"Courtyard / Pathway":["🚶 Garden Journey","🌿 Quiet Refuge","✨ Discovery Passage"],
+"Workshop / Shed":["🔧 Maker Space","📦 Storage Recovery","🎨 Creative Studio"],
+"Business / Storefront":["💰 Opportunity Upgrade","🔥 Community Hub","🌿 Street Appeal"],
+"Park / Public Space":["🌿 Refuge","🚶 Discovery Trail","👁 Perspective Point"]
+};
+document.getElementById('photo').addEventListener('change',e=>{const f=e.target.files[0]; if(!f)return; const r=new FileReader(); r.onload=x=>{preview.src=x.target.result; preview.style.display='block'}; r.readAsDataURL(f);});
+function run(){const type=document.getElementById('type').value; const futures=data[type]; document.getElementById('results').classList.remove('hidden'); document.getElementById('futures').innerHTML=futures.map(x=>`<div class="signal"><h3>${x}</h3><p>A possible future for this space.</p></div>`).join(''); document.getElementById('note').innerHTML='<h3>🌿 VerdeAI Field Note</h3><p><b>What Most People See:</b> A space needing improvement.</p><p><b>What VerdeAI Sees:</b> Multiple futures waiting to emerge.</p><p><b>One Small Action:</b> Choose the future that feels most alive before choosing plants or materials.</p>';}
+</script><footer>Prototype demo — not final AI vision.</footer></body></html>
